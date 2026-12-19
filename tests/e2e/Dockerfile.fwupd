@@ -1,0 +1,9 @@
+# An unmodified fwupd from the distribution, with a system D-Bus, plus the ubique binary.
+# The passim daemon package is deliberately left out (only its client library, which fwupd
+# links against, is installed): ubique claims org.freedesktop.Passim instead.
+ARG UBIQUE_IMAGE=ubique-test-ubique:dev
+FROM ${UBIQUE_IMAGE} AS ubique
+FROM quay.io/fedora/fedora:44
+RUN dnf -y install --exclude=passim fwupd dbus-daemon polkit procps-ng iproute iputils systemd glib2 \
+    && dnf clean all
+COPY --from=ubique /usr/local/bin/ubique /usr/local/bin/ubique

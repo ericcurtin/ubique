@@ -1,0 +1,15 @@
+# Type-check ubique for Linux on aarch64 (GNU ABI) from an x86_64 machine. All crates are
+# compiled for the target; the final link of the executable needs an aarch64 libgcc_s that
+# this image does not provide, so it checks instead of building the binary.
+#   docker build -t ubique-cross-arm64 -f tests/cross/Dockerfile.linux-arm64 tests/cross
+#   docker run --rm -v "$PWD":/src:ro -v ubique-cross-arm64-target:/target ubique-cross-arm64
+FROM quay.io/fedora/fedora:44
+RUN dnf -y install gcc gcc-aarch64-linux-gnu sysroot-aarch64-fc44-glibc curl ca-certificates && dnf clean all
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --target aarch64-unknown-linux-gnu
+ENV CARGO_TARGET_DIR=/target CARGO_BUILD_JOBS=4
+ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
+ENV CFLAGS_aarch64_unknown_linux_gnu=--sysroot=/usr/aarch64-redhat-linux/sys-root/fc44
+ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=--sysroot=/usr/aarch64-redhat-linux/sys-root/fc44"
+WORKDIR /work
+CMD ["sh", "-c", "cp -r /src/Cargo.toml /src/Cargo.lock /src/src /work/ && cargo check --locked --all-targets --target aarch64-unknown-linux-gnu"]

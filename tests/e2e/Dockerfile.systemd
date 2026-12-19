@@ -1,0 +1,12 @@
+# A Fedora machine that boots systemd as PID 1 (run it privileged), with a system D-Bus,
+# a Python D-Bus library for the NetworkManager mock of scenario E11, and the ubique binary.
+ARG UBIQUE_IMAGE=ubique-test-ubique:dev
+FROM ${UBIQUE_IMAGE} AS ubique
+FROM quay.io/fedora/fedora:44
+RUN dnf -y install systemd dbus-daemon python3-dbus python3-gobject-base curl procps-ng iproute iputils coreutils \
+    && dnf clean all
+COPY --from=ubique /usr/local/bin/ubique /usr/local/bin/ubique
+COPY nm-mock.py /usr/local/bin/nm-mock
+COPY nm-mock.conf /etc/dbus-1/system.d/nm-mock.conf
+STOPSIGNAL SIGRTMIN+3
+CMD ["/usr/lib/systemd/systemd"]

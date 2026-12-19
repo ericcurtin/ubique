@@ -1,0 +1,12 @@
+# A node for the Podman scenario: ubique plus rootful Podman using the vfs storage driver and
+# cgroupfs, so it runs inside a privileged container without a kernel overlay mount.
+ARG UBIQUE_IMAGE=ubique-test-ubique:dev
+FROM ${UBIQUE_IMAGE} AS ubique
+FROM quay.io/fedora/fedora:44
+RUN dnf -y install --setopt=install_weak_deps=False podman curl iproute && dnf clean all
+RUN mkdir -p /etc/containers/containers.conf.d \
+ && printf '[storage]\ndriver = "vfs"\nrunroot = "/run/containers/storage"\ngraphroot = "/var/lib/containers/storage"\n' > /etc/containers/storage.conf \
+ && printf '[engine]\ncgroup_manager = "cgroupfs"\nevents_logger = "file"\n' > /etc/containers/containers.conf.d/50-node.conf
+COPY --from=ubique /usr/local/bin/ubique /usr/local/bin/ubique
+COPY nested-cgroup.sh /usr/local/bin/nested-cgroup
+CMD ["ubique", "daemon"]

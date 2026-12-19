@@ -1,0 +1,9 @@
+# A node for the containerd scenario: ubique plus containerd, runc and the ctr client.
+# The configuration file shipped by the distribution package is kept: it sets an empty
+# config_path, which "ubique setup containerd" must treat as unset.
+ARG UBIQUE_IMAGE=ubique-test-ubique:dev
+FROM ${UBIQUE_IMAGE}
+RUN apk add --no-cache containerd runc containerd-ctr curl bash coreutils
+COPY nested-cgroup.sh /usr/local/bin/nested-cgroup
+ENTRYPOINT []
+CMD ["ubique", "daemon"]

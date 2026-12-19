@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install --locked cargo-deny --version 0.22.3
+      - run: cargo deny check licenses bans sources
+
+  mdns:
+    # Real multicast DNS between two responders in one process, on a runner network.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: UBIQUE_REAL_MDNS=1 cargo test --locked --test real_mdns -- --nocapture
+
+  e2e:
+    # Scenarios run in docker networks created by the harness. Each scenario is its own job so
+    # that a failure is attributable; the heavy ones (they pull images or models and run nested
+    # container engines) are listed with the same command and their real status is shown in the
+    # job result.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [E1, E2, E3, E4, E5, E6, E7, E8, E9, E10, E11]
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/e2e/run.sh out ${{ matrix.scenario }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-${{ matrix.scenario }}
+          path: out

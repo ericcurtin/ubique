@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ubique</title>
+<style>
+:root{--bg:#0f1720;--panel:#17212c;--line:#263444;--fg:#e6edf3;--dim:#8b9bab;--ok:#3fb68b;--warn:#e3b341;--bad:#f0616d;--accent:#4aa3ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:1rem;padding:1rem 1.5rem;border-bottom:1px solid var(--line)}
+header h1{font-size:1.25rem;margin:0;letter-spacing:.02em}
+header .sub{color:var(--dim);font-size:.85rem}
+.pill{padding:.15rem .7rem;border-radius:99px;font-size:.8rem;border:1px solid var(--line)}
+.pill.running{color:var(--ok);border-color:var(--ok)}
+.pill.paused{color:var(--warn);border-color:var(--warn)}
+main{padding:1.25rem 1.5rem;display:grid;gap:1.25rem;max-width:1200px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem}
+.card .k{color:var(--dim);font-size:.8rem;text-transform:uppercase;letter-spacing:.06em}
+.card .v{font-size:1.9rem;font-weight:600;margin-top:.2rem;font-variant-numeric:tabular-nums}
+.card .d{color:var(--dim);font-size:.8rem;margin-top:.15rem}
+.card.hl .v{color:var(--accent)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;overflow:auto}
+section h2{font-size:.95rem;margin:0 0 .6rem;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:.35rem .5rem;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--dim);font-weight:500}
+td.hash{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.dim{color:var(--dim)}
+.empty{color:var(--dim);font-style:italic;padding:.3rem 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:1.25rem}
+tr.flash td{animation:fl 1.6s ease-out}
+@keyframes fl{from{background:#24425f}to{background:transparent}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ubique</h1>
+  <span id="state" class="pill">...</span>
+  <span class="sub" id="sub"></span>
+</header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="k">Items held</div><div class="v" id="c-items">0</div><div class="d" id="c-items-d"></div></div>
+    <div class="card"><div class="k">Peers seen</div><div class="v" id="c-peers">0</div><div class="d">machines this node has talked to</div></div>
+    <div class="card hl"><div class="k">Fetched from peers</div><div class="v" id="c-from-peers">0 B</div><div class="d">bytes that did not come from the internet</div></div>
+    <div class="card"><div class="k">Served to peers</div><div class="v" id="c-served">0 B</div><div class="d" id="c-served-d"></div></div>
+    <div class="card"><div class="k">Fetched from registries</div><div class="v" id="c-upstream">0 B</div><div class="d">bytes that came from the internet</div></div>
+  </div>
+  <div class="two">
+    <section><h2>Peers</h2><div id="peers"></div></section>
+    <section><h2>Integrations</h2><div id="health"></div></section>
+  </div>
+  <section><h2>Recent transfers</h2><div id="transfers"></div></section>
+  <section><h2>Items</h2><div id="items"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function hb(n){const u=['B','KiB','MiB','GiB','TiB'];let i=0,v=n;while(v>=1024&&i<4){v/=1024;i++}return (i?v.toFixed(1):v)+' '+u[i]}
+function ago(t){const s=Math.max(0,Math.floor(Date.now()/1000-t));if(s<60)return s+'s ago';if(s<3600)return Math.floor(s/60)+'m ago';return Math.floor(s/3600)+'h ago'}
+function table(cols,rows,flashKey){
+  if(!rows.length)return '<div class="empty">nothing yet</div>';
+  return '<table><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr>'+rows.map(r=>'<tr'+(flashKey&&r._new?' class="flash"':'')+'>'+cols.map(c=>'<td'+(c[2]?' class="'+c[2]+'"':'')+'>'+c[1](r)+'</td>').join('')+'</tr>').join('')+'</table>';
+}
+let seen=new Set();
+async function tick(){
+  let s;
+  try{const r=await fetch('/api/v1/status',{cache:'no-store'});s=await r.json();}catch(e){$('state').textContent='unreachable';$('state').className='pill';return}
+  $('state').textContent=s.paused?'paused':'running';$('state').className='pill '+(s.paused?'paused':'running');
+  $('sub').textContent=s.instance+' - v'+s.version+' - peer port '+s.peer_port+' - up '+Math.floor(s.uptime_secs/60)+' min';
+  $('c-items').textContent=s.items.count;$('c-items-d').textContent=hb(s.items.bytes)+' ('+hb(s.items.cache_bytes)+' cache)';
+  $('c-peers').textContent=s.peers.length;
+  $('c-from-peers').textContent=hb(s.counters.bytes_from_peers);
+  $('c-served').textContent=hb(s.counters.bytes_served);$('c-served-d').textContent=s.counters.uploads+' uploads';
+  $('c-upstream').textContent=hb(s.counters.bytes_from_upstream);
+  $('peers').innerHTML=table([
+    ['Address',r=>esc(r.addr)],['Found by',r=>esc(r.via),'dim'],['Got from it',r=>hb(r.bytes_from)],['Sent to it',r=>hb(r.bytes_to)],['Failures',r=>r.failures?'<span class="bad">'+r.failures+'</span>':'0'],['Last seen',r=>ago(r.last_seen),'dim']
+  ],s.peers);
+  $('health').innerHTML=table([
+    ['Integration',r=>esc(r.name)],['State',r=>'<span class="'+(r.state==='ok'?'ok':r.state==='off'?'dim':'warn')+'">'+esc(r.state)+'</span>'],['Detail',r=>esc(r.detail),'dim']
+  ],s.health);
+  const tr=s.transfers.map(t=>{const k=t.time+t.hash+t.kind+t.bytes;t._new=!seen.has(k);seen.add(k);return t});
+  $('transfers').innerHTML=table([
+    ['When',r=>ago(r.time),'dim'],['Kind',r=>esc(r.kind)],['Layer',r=>esc(r.hash.slice(0,16)),'hash'],['Peer',r=>esc(r.peer)],['Bytes',r=>hb(r.bytes)],['Result',r=>r.ok?'<span class="ok">ok</span>':'<span class="bad">'+esc(r.note||'failed')+'</span>']
+  ],tr,true);
+  $('items').innerHTML=table([
+    ['sha256',r=>esc(r.hash.slice(0,24))+'...','hash'],['Name',r=>esc(r.filename.length>40?r.filename.slice(0,40)+'...':r.filename)],['Origin',r=>esc(r.origin),'dim'],['Size',r=>hb(r.size)],['Shared',r=>r.share_limit?r.share_count+' / '+r.share_limit:r.share_count]
+  ],s.items.list.slice(0,200));
+}
+tick();setInterval(tick,1000);
+</script>
+</body>
+</html>

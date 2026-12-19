@@ -1,0 +1,13 @@
+# Cross-compile ubique for Windows (x86_64, GNU ABI) with the MinGW-w64 toolchain.
+# Used to type-check and build the Windows-only code on a Linux machine:
+#   docker build -t ubique-cross-windows -f tests/cross/Dockerfile.windows tests/cross
+#   docker run --rm -v "$PWD":/src:ro -v ubique-cross-target:/target ubique-cross-windows
+FROM quay.io/fedora/fedora:44
+RUN dnf -y install gcc mingw64-gcc mingw64-winpthreads-static curl ca-certificates && dnf clean all
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --target x86_64-pc-windows-gnu
+ENV CARGO_TARGET_DIR=/target CARGO_BUILD_JOBS=4
+ENV CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc
+WORKDIR /work
+# the source is mounted read-only; copy it so cargo can write Cargo.lock if needed
+CMD ["sh", "-c", "cp -r /src/Cargo.toml /src/Cargo.lock /src/src /work/ && cargo build --release --locked --target x86_64-pc-windows-gnu && ls -la /target/x86_64-pc-windows-gnu/release/ubique.exe"]

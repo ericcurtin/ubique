@@ -1,0 +1,19 @@
+ubique
+Copyright 2026 The ubique authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Origin of the protocol
+
+ubique speaks the peer protocol of passim (https://github.com/hughsie/passim), written by
+Richard Hughes: sharing files on a local network, advertised with multicast DNS service
+discovery and addressed and verified by sha256, so that machines on one network do not all
+download the same bytes. passim is licensed under the GNU LGPL; ubique contains none of its
+source code, documentation text, style sheets, icons or test data. fwupd and LVFS, the main users of passim, are also by Richard
+Hughes.
+
+Third-party software
+
+ubique is built from permissively licensed Rust crates (MIT, Apache-2.0, BSD, ISC, Zlib and
+Unicode licences); `cargo deny check licenses` enforces this. The list of crates and their
+licences is available with `cargo tree` and in `Cargo.lock`.

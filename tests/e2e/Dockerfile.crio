@@ -1,0 +1,11 @@
+# A node for the CRI-O scenario: ubique plus CRI-O (vfs storage, cgroupfs) and crictl.
+ARG UBIQUE_IMAGE=ubique-test-ubique:dev
+FROM ${UBIQUE_IMAGE} AS ubique
+FROM quay.io/fedora/fedora:44
+RUN dnf -y install --setopt=install_weak_deps=False cri-o1.36 cri-tools1.36 curl iproute && dnf clean all
+RUN mkdir -p /etc/crio/crio.conf.d \
+ && printf '[crio.runtime]\ncgroup_manager = "cgroupfs"\nconmon_cgroup = "pod"\n' > /etc/crio/crio.conf.d/50-node.conf \
+ && printf '[storage]\ndriver = "vfs"\nrunroot = "/run/containers/storage"\ngraphroot = "/var/lib/containers/storage"\n' > /etc/containers/storage.conf
+COPY --from=ubique /usr/local/bin/ubique /usr/local/bin/ubique
+COPY nested-cgroup.sh /usr/local/bin/nested-cgroup
+CMD ["ubique", "daemon"]

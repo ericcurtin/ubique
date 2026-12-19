@@ -1,0 +1,6 @@
+# ubique plus the tools the scenarios use inside a node.
+ARG UBIQUE_IMAGE=ubique-test-ubique:dev
+FROM ${UBIQUE_IMAGE}
+RUN apk add --no-cache curl bash coreutils socat
+ENTRYPOINT []
+CMD ["ubique", "daemon"]

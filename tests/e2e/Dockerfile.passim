@@ -1,0 +1,8 @@
+# The upstream passim daemon from the distribution package, with its dependencies (D-Bus,
+# Avahi), plus the ubique binary for comparison tests. Used only as a peer under test.
+ARG UBIQUE_IMAGE=ubique-test-ubique:dev
+FROM ${UBIQUE_IMAGE} AS ubique
+FROM quay.io/fedora/fedora:44
+RUN dnf -y install passim avahi avahi-tools dbus-daemon curl procps-ng iproute iputils && dnf clean all
+COPY --from=ubique /usr/local/bin/ubique /usr/local/bin/ubique
+COPY passim-up.sh /usr/local/bin/passim-up
