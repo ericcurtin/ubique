@@ -37,8 +37,8 @@ publish() { # publish NAME -> hash
   docker exec $M sha256sum /tmp/$1.bin | cut -d' ' -f1
   docker exec $M ubique publish /tmp/$1.bin 3600 0 >/dev/null
 }
-paused() { docker exec $M ubique status --json 2>/dev/null | grep -q '"paused": *true'; }
-notpaused() { docker exec $M ubique status --json 2>/dev/null | grep -q '"paused": *false'; }
+paused() { docker exec $M ubique status --json 2>/dev/null | grepq '"paused": *true'; }
+notpaused() { docker exec $M ubique status --json 2>/dev/null | grepq '"paused": *false'; }
 b_fetch_ok() { # b_fetch_ok HASH: B finds and fetches it
   ev "B: ubique fetch $1"
   timeout 90 docker exec $B ubique fetch "$1" -o /tmp/got-$1.bin 2>&1 | tee -a "$LOG" >&2
@@ -65,7 +65,7 @@ for state in "1 yes" "3 guess-yes"; do
   setmeter "$1"
   wait_for 50 "M to pause" paused || { docker exec $M ubique status | tee -a "$LOG" >&2; docker exec $M cat /tmp/ubique.log | tee -a "$LOG" >&2; fail "M did not pause for Metered = $1"; }
   docker exec $M ubique status | tee -a "$LOG" >&2
-  docker exec $M ubique status | grep -q -i 'metered' || fail "ubique status does not say that the connection is metered"
+  docker exec $M ubique status | grepq -i 'metered' || fail "ubique status does not say that the connection is metered"
   docker exec $M ubique status --json | grep -i 'metered' | tee -a "$LOG" >&2
   Hx=$(publish "m$1")
   CODE=$(direct_code "$Hx")

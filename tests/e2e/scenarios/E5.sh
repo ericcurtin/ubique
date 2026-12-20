@@ -59,6 +59,6 @@ evrun docker exec $B sh -c "$export_ep; crictl inspecti $REF | grep -A3 -i -E 'r
 [ "${PEER_B:-0}" -gt 1000 ] || fail "B's bytes did not come from peers"
 [ "${UP_B:-1}" -eq 0 ] || fail "B fetched from upstream"
 [ "${SERVED_A:-0}" -ge "${PEER_B:-1}" ] || fail "A served less than B received"
-docker exec $B sh -c "$export_ep; crictl inspecti $REF" | grep -qF "$REF" || fail "image not present in B's CRI-O store"
+docker exec $B sh -c "$export_ep; crictl inspecti $REF" | grepq -F "$REF" || fail "image not present in B's CRI-O store"
 evrun docker exec $B ubique status
 pass "B pulled $IMAGE_REF into CRI-O with no internet route; $PEER_B bytes came from A over the LAN, 0 from the registry"

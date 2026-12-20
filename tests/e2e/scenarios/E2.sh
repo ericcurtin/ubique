@@ -34,8 +34,8 @@ else
 fi
 # the only differences that are acceptable are none: every probe above is a documented behaviour
 [ ! -s "$E2E_OUT/E2-probe.diff" ] || fail "ubique and upstream passim disagree on a status code (see E2-probe.diff)"
-evrun docker exec $PA sh -c "curl -sk -D - -o /dev/null 'https://localhost:27500/x?sha256=$PH' | head -3"
-evrun docker exec $U sh -c "curl -sk -D - -o /dev/null 'https://localhost:27500/x?sha256=$PH' | head -3"
+evrun docker exec $PA sh -c "curl -sk -D - -o /dev/null 'https://localhost:27500/x?sha256=$PH' | sed -n 1,3p"
+evrun docker exec $U sh -c "curl -sk -D - -o /dev/null 'https://localhost:27500/x?sha256=$PH' | sed -n 1,3p"
 
 # ---- b: ubique fetches from passim (Avahi-registered subtype found by ubique's mDNS client)
 docker exec $PA sh -c 'head -c 2000000 /dev/urandom > /tmp/from-passim.bin'
@@ -53,7 +53,7 @@ sleep 2
 evrun docker exec $PA sh -c "curl -sk -o /tmp/got2.bin -w 'http %{http_code} redirects %{num_redirects} final %{url_effective}\n' -L 'https://localhost:27500/from-ubique.bin?sha256=$H2'" || fail "redirect from passim failed"
 [ "$(docker exec $PA sha256sum /tmp/got2.bin | cut -d' ' -f1)" = "$H2" ] || fail "content via passim redirect differs"
 ev "upstream daemon redirected to ubique and the client got $H2"
-docker exec $PA sh -c "curl -sk -o /dev/null -D - 'https://localhost:27500/from-ubique.bin?sha256=$H2'" | tee -a "$LOG" | head -3 >&2
+docker exec $PA sh -c "curl -sk -o /dev/null -D - 'https://localhost:27500/from-ubique.bin?sha256=$H2'" | tee -a "$LOG" | sed -n 1,3p >&2
 
 # ---- d: ubique redirects to passim (a fresh item: the upstream daemon refuses the same client
 # asking for the same hash again for a long time, observed to exceed 40 s)

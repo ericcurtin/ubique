@@ -30,7 +30,7 @@ SRV=$(docker exec $M grep -i '^server:' /tmp/hdr | tr -d '\r')
 ev "passim answers an unknown hash with HTTP $C1 ($SRV)"
 [ "$C1" = 404 ] || fail "unexpected answer of the upstream daemon: $C1"
 evrun docker exec $M sh -c 'ps -eo pid,user,cmd | grep -E "[p]assimd"'
-PASSIM_PID=$(docker exec $M sh -c 'ps -eo pid,cmd | grep "[p]assimd" | head -1 | sed "s/^ *\([0-9]*\) .*/\1/"')
+PASSIM_PID=$(docker exec $M sh -c 'ps -eo pid,cmd | grep "[p]assimd" | sed -n 1p | sed "s/^ *\([0-9]*\) .*/\1/"')
 ev "passimd pid $PASSIM_PID"
 
 ev "---- 1. ubique as a system daemon (root) while passim owns the D-Bus name and the port"
@@ -67,7 +67,7 @@ evrun docker exec $M passim status || fail "passim does not answer on D-Bus"
 dump > "$E2E_OUT/.E10.dump.after"
 diff -q "$E2E_OUT/.E10.dump.before" "$E2E_OUT/.E10.dump.after" >/dev/null || fail "passim's item list changed"
 ev "passim dump unchanged"
-PASSIM_PID2=$(docker exec $M sh -c 'ps -eo pid,cmd | grep "[p]assimd" | head -1 | sed "s/^ *\([0-9]*\) .*/\1/"')
+PASSIM_PID2=$(docker exec $M sh -c 'ps -eo pid,cmd | grep "[p]assimd" | sed -n 1p | sed "s/^ *\([0-9]*\) .*/\1/"')
 [ "$PASSIM_PID" = "$PASSIM_PID2" ] || fail "passimd was restarted ($PASSIM_PID -> $PASSIM_PID2)"
 ev "passimd still pid $PASSIM_PID2"
 C2=$(code "https://localhost:27500/x?sha256=$UNKNOWN")
