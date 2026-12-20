@@ -20,7 +20,7 @@ evrun docker exec $A ubique publish /tmp/blob.bin 3600 0 || fail "publish on A"
 evrun docker exec $A ubique dump
 
 # B has no copy and no static peers: the only way to find A is multicast DNS
-if docker exec $B ubique config show | grep -q 'static_peers = \[\]'; then ev "B has no static peers (multicast is the only discovery)"; fi
+if docker exec $B ubique config show | grepq 'static_peers = \[\]'; then ev "B has no static peers (multicast is the only discovery)"; fi
 evrun docker exec $B ubique fetch "$HASH" -o /tmp/got.bin || fail "fetch on B failed"
 GOT=$(docker exec $B sha256sum /tmp/got.bin | cut -d' ' -f1)
 [ "$GOT" = "$HASH" ] || fail "hash mismatch after fetch: $GOT"

@@ -55,7 +55,7 @@ evrun docker exec $B podman images --digests
 [ "${PEER_B:-0}" -gt 1000 ] || fail "B's bytes did not come from peers"
 [ "${UP_B:-1}" -eq 0 ] || fail "B fetched from upstream"
 [ "${SERVED_A:-0}" -ge "${PEER_B:-1}" ] || fail "A served less than B received"
-docker exec $B podman images --digests --format '{{.Repository}}@{{.Digest}}' | grep -q "^$IMAGE_REPO@sha256:" || fail "image not present in B's Podman store"
+docker exec $B podman images --digests --format '{{.Repository}}@{{.Digest}}' | grepq "^$IMAGE_REPO@sha256:" || fail "image not present in B's Podman store"
 evrun docker exec $B podman run --rm --network none "$REF" sh -c 'echo "container from LAN-pulled image runs: $(cat /etc/alpine-release)"' || fail "the pulled image does not run on B"
 evrun docker exec $B ubique status
 pass "B pulled $IMAGE_REF into Podman with no internet route; $PEER_B bytes came from A over the LAN, 0 from the registry"

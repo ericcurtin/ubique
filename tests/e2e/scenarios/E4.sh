@@ -58,7 +58,7 @@ evrun docker exec $B ctr images ls
 [ "${PEER_B:-0}" -gt 1000 ] || fail "B's bytes did not come from peers"
 [ "${UP_B:-1}" -eq 0 ] || fail "B fetched from upstream"
 [ "${SERVED_A:-0}" -ge "${PEER_B:-1}" ] || fail "A served less than B received"
-docker exec $B ctr images ls -q | grep -qF "alpine@$IDX" || fail "image not present in B's containerd store"
+docker exec $B ctr images ls -q | grepq -F "alpine@$IDX" || fail "image not present in B's containerd store"
 evrun docker exec $B ctr content ls
 evrun docker exec $B ctr run --rm --snapshotter native "$REF" ubique-e2e-run cat /etc/alpine-release || fail "the image pulled over the LAN does not run on B"
 evrun docker exec $B ubique status

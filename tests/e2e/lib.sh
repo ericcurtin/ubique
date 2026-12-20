@@ -63,8 +63,13 @@ wait_for() {
   done
 }
 
+# grepq ARGS... : grep -q for the right side of a pipe. It reads all of its input, so the command on
+# the left never dies of a broken pipe (exit 141), which "set -o pipefail" would report as a failure
+# even though the pattern matched. Do not use grep -q, grep -m, head or "read" to end a pipeline.
+grepq() { grep "$@" >/dev/null; }
+
 # ub NODE args... : run the ubique CLI inside a node container
 ub() { local n=$1; shift; docker exec "$n" ubique "$@"; }
 # counter NODE NAME : a counter from "ubique status --json"
-counter() { docker exec "$1" ubique status --json 2>/dev/null | sed -n "s/.*\"$2\": *\([0-9]*\).*/\1/p" | head -1; }
+counter() { docker exec "$1" ubique status --json 2>/dev/null | sed -n "s/.*\"$2\": *\([0-9]*\).*/\1/p" | sed -n 1p; }
 ubique_ready() { docker exec "$1" ubique status >/dev/null 2>&1; }

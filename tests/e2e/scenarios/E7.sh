@@ -43,11 +43,11 @@ evrun docker exec $A llmman list --no-pager
 UP_A=$(counter $A bytes_from_upstream)
 ev "A: bytes_from_upstream=$UP_A (the registry bytes came through A's mirror)"
 [ "${UP_A:-0}" -gt "$MIN_BYTES" ] || fail "A's mirror did not carry the pull (bytes_from_upstream=$UP_A)"
-DIGEST=$(docker exec $A llmman list --no-pager --format '{{.Digest}}' "$REF" | head -1)
+DIGEST=$(docker exec $A llmman list --no-pager --format '{{.Digest}}' "$REF" | sed -n 1p)
 case $DIGEST in sha256:????????????????????????????????????????????????????????????????) ;; *) fail "cannot determine the manifest digest of $REF on A (got '$DIGEST')";; esac
 ev "manifest digest on A: $DIGEST"
 docker exec $A sh -c "ls -l /var/lib/llmman-store/blobs/sha256/"
-LAYER=$(docker exec $A sh -c 'ls -S /var/lib/llmman-store/blobs/sha256/ | head -1')
+LAYER=$(docker exec $A sh -c 'ls -S /var/lib/llmman-store/blobs/sha256/ | sed -n 1p')
 LSIZE=$(docker exec $A stat -c %s /var/lib/llmman-store/blobs/sha256/$LAYER)
 ev "model layer: sha256:$LAYER, $LSIZE bytes"
 evrun docker exec $A ubique dump

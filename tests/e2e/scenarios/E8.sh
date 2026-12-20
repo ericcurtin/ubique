@@ -52,9 +52,9 @@ node_up $A || fail "node A did not come up"
 
 ev "==== fwupd is built with Passim support and uses the D-Bus name that ubique owns"
 evrun docker exec $A fwupdmgr --version
-docker exec $A fwupdmgr --version 2>&1 | grep -q 'org.freedesktop.Passim' || fail "this fwupd build has no Passim support"
+docker exec $A fwupdmgr --version 2>&1 | grepq 'org.freedesktop.Passim' || fail "this fwupd build has no Passim support"
 evrun docker exec $A sh -c 'fwupdmgr get-remotes 2>&1 | grep -A12 "Remote ID:          lvfs$"'
-docker exec $A fwupdmgr get-remotes 2>&1 | grep -A3 'Remote ID:          lvfs$' | grep -q 'Enabled:            true' || fail "the lvfs remote is not enabled"
+docker exec $A fwupdmgr get-remotes 2>&1 | grep -A3 'Remote ID:          lvfs$' | grepq 'Enabled:            true' || fail "the lvfs remote is not enabled"
 evrun docker exec $A busctl --system status org.freedesktop.Passim
 evrun docker exec $A busctl --system introspect org.freedesktop.Passim /
 evrun docker exec $A gdbus introspect --system --dest org.freedesktop.Passim --object-path / --only-properties
@@ -62,7 +62,7 @@ for prop in DaemonVersion Uri Name Status DownloadSaving CarbonSaving; do
   docker exec $A busctl --system get-property org.freedesktop.Passim / org.freedesktop.Passim $prop 2>&1 | sed "s/^/    $prop: /" | tee -a "$LOG" >&2
 done
 for member in GetItems Publish Unpublish Changed DaemonVersion Uri Name Status DownloadSaving CarbonSaving; do
-  docker exec $A busctl --system introspect org.freedesktop.Passim / org.freedesktop.Passim | grep -q "^\.$member " || fail "org.freedesktop.Passim lacks $member"
+  docker exec $A busctl --system introspect org.freedesktop.Passim / org.freedesktop.Passim | grepq "^\.$member " || fail "org.freedesktop.Passim lacks $member"
 done
 ev "all members of org.freedesktop.Passim are present"
 
@@ -79,15 +79,15 @@ if docker exec $A grep -q 'failed to publish metadata to Passim' /tmp/fwupd.log;
   docker exec $A grep -E -B2 -A1 'Member=Publish|org.freedesktop.zbus.Error' /tmp/bus.log | cut -c1-220 | sed 's/^/    bus: /' | tee -a "$LOG" >&2
   ev "ubique's own log:"
   docker exec $A cat /tmp/ubique.log | sed 's/^/    ubique: /' | tee -a "$LOG" >&2
-  fail "fwupd reported: $(docker exec $A grep -h 'failed to publish metadata to Passim' /tmp/fwupd.log | sed 's/.*Passim: //' | head -1)"
+  fail "fwupd reported: $(docker exec $A grep -h 'failed to publish metadata to Passim' /tmp/fwupd.log | sed 's/.*Passim: //' | sed -n 1p)"
 fi
 evrun docker exec $A ubique dump
 FILE=/var/lib/fwupd/metadata/lvfs/firmware.xml.zst
 HASH=$(docker exec $A sha256sum $FILE | cut -d' ' -f1)
 SIZE=$(docker exec $A stat -c %s $FILE)
 ev "fwupd's metadata file on A: sha256 $HASH, $SIZE bytes"
-docker exec $A ubique dump | grep -q "^$HASH " || fail "ubique on A does not list the metadata (hash $HASH) that fwupd published"
-docker exec $A ubique dump | grep "^$HASH " | grep -q 'share-limit: 50' || fail "the item published by fwupd does not carry share-limit 50"
+docker exec $A ubique dump | grepq "^$HASH " || fail "ubique on A does not list the metadata (hash $HASH) that fwupd published"
+docker exec $A ubique dump | grep "^$HASH " | grepq 'share-limit: 50' || fail "the item published by fwupd does not carry share-limit 50"
 ev "ubique lists the metadata published by fwupd, share-limit 50"
 evrun docker exec $A busctl --system call org.freedesktop.Passim / org.freedesktop.Passim GetItems
 ev "Changed signals seen on the bus:"
@@ -118,8 +118,8 @@ ev "A bytes_served grew by $GROWTH bytes (file size $SIZE)"
 [ "$GROWTH" -ge "$SIZE" ] || fail "A did not serve the file to B"
 evrun docker exec $A sh -c "ubique status --json | sed -n '/\"transfers\"/,/\"health\"/p'"
 BADDRS=$(addrs $B)
-PEER=$(docker exec $A ubique status --json | tr -d '\n ' | grep -o '"kind":"upload","hash":"'$HASH'","peer":"[0-9.]*"' | sed 's/.*"peer":"\([0-9.]*\)"/\1/' | head -1)
+PEER=$(docker exec $A ubique status --json | tr -d '\n ' | grep -o '"kind":"upload","hash":"'$HASH'","peer":"[0-9.]*"' | sed 's/.*"peer":"\([0-9.]*\)"/\1/' | sed -n 1p)
 ev "upload peer on A: $PEER"
-echo "$BADDRS" | grep -qx "$PEER" || fail "the upload on A went to $PEER, which is not one of B's addresses"
+grepq -x "$PEER" <<< "$BADDRS" || fail "the upload on A went to $PEER, which is not one of B's addresses"
 evrun docker exec $B ubique status
 pass "A's unmodified fwupd published $HASH to ubique over D-Bus; B's fwupd got the $SIZE byte metadata through B's local ubique from A ($PEER is B)"

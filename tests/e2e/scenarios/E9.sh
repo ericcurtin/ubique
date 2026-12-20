@@ -13,7 +13,7 @@ NET=$(mknet lan) || fail "network"
 M=$P-machine
 mkctr $M --network "$NET" --privileged $IMG || fail "start the systemd container"
 sx() { docker exec "$M" "$@"; }
-wait_for 90 "systemd to finish booting" sx sh -c 'systemctl is-system-running --wait 2>/dev/null | grep -q -E "running|degraded"' || { evrun docker logs --tail 30 $M; fail "systemd did not boot in the container"; }
+wait_for 90 "systemd to finish booting" sx sh -c 'systemctl is-system-running --wait 2>/dev/null | grep -E "running|degraded" >/dev/null' || { evrun docker logs --tail 30 $M; fail "systemd did not boot in the container"; }
 ev "PID 1: $(sx cat /proc/1/comm), systemd state: $(sx systemctl is-system-running)"
 sx systemctl is-active dbus.service >/dev/null 2>&1 || sx systemctl start dbus.service 2>/dev/null || sx systemctl start dbus-broker.service 2>/dev/null || ev "no system bus service started (ubique runs without the D-Bus service)"
 
@@ -45,7 +45,7 @@ wait_for 30 "ubique status after restart" ready || fail "daemon does not answer 
 PID2=$(main_pid)
 [ "$PID1" != "$PID2" ] && [ -n "$PID2" ] && [ "$PID2" != 0 ] || fail "MainPID did not change on restart ($PID1 -> $PID2)"
 ev "MainPID $PID1 -> $PID2"
-sx ubique dump | grep -q "$H" || fail "the published item is gone after restart"
+sx ubique dump | grepq "$H" || fail "the published item is gone after restart"
 ev "the published item survived the restart"
 
 ev "---- 3. killed with SIGKILL: Restart=on-failure brings it back"
@@ -58,7 +58,7 @@ wait_for 30 "ubique status after the kill" ready || fail "daemon does not answer
 PID3=$(main_pid)
 [ "$PID3" != "$PID2" ] && [ "$PID3" != 0 ] || fail "MainPID did not change after the kill ($PID2 -> $PID3)"
 ev "MainPID $PID2 -> $PID3; NRestarts=$(sx systemctl show -p NRestarts --value ubique.service)"
-sx ubique dump | grep -q "$H" || fail "the published item is gone after the kill"
+sx ubique dump | grepq "$H" || fail "the published item is gone after the kill"
 evrun docker exec $M ubique service status || fail "ubique service status after the kill"
 
 ev "---- 4. uninstall"
@@ -68,8 +68,8 @@ ev "unit file removed"
 [ "$(sx systemctl is-active ubique.service)" != active ] || fail "unit still active"
 ev "systemctl is-active: $(sx systemctl is-active ubique.service)"
 ev "systemctl is-enabled: $(sx systemctl is-enabled ubique.service 2>&1)"
-sx sh -c 'systemctl list-unit-files ubique.service --no-legend | grep -q ubique' && fail "systemd still lists the unit file"
-sx sh -c 'ls /etc/systemd/system/multi-user.target.wants/ | grep -q ubique' && fail "an enablement symlink is left behind"
+sx sh -c 'systemctl list-unit-files ubique.service --no-legend | grep ubique >/dev/null' && fail "systemd still lists the unit file"
+sx sh -c 'ls /etc/systemd/system/multi-user.target.wants/ | grep ubique >/dev/null' && fail "an enablement symlink is left behind"
 ev "systemd lists no ubique unit and no enablement symlink is left"
 sleep 2
 sx ubique status >/dev/null 2>&1 && fail "a daemon still answers after uninstall"
@@ -81,7 +81,7 @@ USERPART=ok
 sx useradd -m tester || USERPART=no
 sx loginctl enable-linger tester 2>&1 | tee -a "$LOG" >&2
 UID_T=$(sx id -u tester)
-user_manager() { sx systemctl is-active user@"$UID_T".service 2>/dev/null | grep -q active && sx test -S /run/user/"$UID_T"/bus; }
+user_manager() { sx systemctl is-active user@"$UID_T".service 2>/dev/null | grepq active && sx test -S /run/user/"$UID_T"/bus; }
 wait_for 40 "the user systemd instance" user_manager || { USERPART=no; evrun docker exec $M systemctl status user@"$UID_T".service --no-pager; }
 if [ "$USERPART" = ok ]; then
   ux() { docker exec -u tester -e XDG_RUNTIME_DIR=/run/user/$UID_T -e DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UID_T/bus -e HOME=/home/tester -e UBIQUE_MODE=user "$M" "$@"; }
